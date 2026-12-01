@@ -6232,6 +6232,9 @@ const FN_FIXED = [
   ["ton","σκύλο","собаку"],["ton","μπαμπά","папу"],["ton","άντρα μου","моего мужа"],["ton","Πέτρο","Петра"],
 ];
 
+// Words from Max's lesson dictionary (Greek_A2_My_Words) — [greek, russian, unit]
+const FN_MY_WORDS = [["η ιστοσελίδα", "сайт", "U1"], ["η ανταλλαγή", "обмен", "U1"], ["η εκδρομή", "экскурсия, поездка", "U1"], ["ντρέπομαι", "стесняюсь, стыжусь", "U1"], ["η κούτα", "картонная коробка", "U2"], ["η ταυτότητα", "удостоверение личности (ID)", "U2"], ["η αίτηση", "заявление, анкета", "U2"], ["στέλνω μηνύματα", "отправляю сообщения", "U2"], ["η έκπτωση", "скидка", "U2"], ["η συνδρομή", "абонемент, подписка", "U2"], ["η τράπεζα", "банк", "U3"], ["λατρεύω", "обожаю", "U3"], ["ο αγρότης", "фермер, крестьянин", "U3"], ["ακούω", "слушать", "U3"], ["ονειρεύομαι", "вижу сны", "U4"], ["η ομάδα", "команда, группа", "U4"], ["η απόφαση", "решение", "U3"], ["ο ξυλουργός", "столяр", "U3"], ["ο ποδοσφαιριστής", "футболист", "U3"], ["ζητάω βοήθεια", "прошу помощи", "Другое"], ["η οικογένεια Λοΐζου", "семья Лоизу", "U4"], ["η Ελβετία", "Швейцария", "U4"], ["η περιπέτεια", "приключение", "U4"], ["ο Λευτέρης", "Лефтерис (имя)", "U5"], ["η γνωριμία", "знакомство", "U5"], ["η πτήση", "рейс, полёт", "U5"], ["ο αρχαιολόγος", "археолог", "U5"], ["η διαδρομή", "маршрут, поездка", "U6"], ["η γιορτή", "праздник", "U6"], ["η διάθεση", "настроение", "U6"], ["πέφτω για ύπνο", "ложусь спать", "U7"], ["η φασολάδα", "фасолевый суп", "U7"], ["η άνοιξη", "весна", "U7"], ["η ορειβατική ομάδα", "альпинистский клуб", "U7"], ["η σταγόνα", "капля", "U7"], ["η εκπομπή", "передача (ТВ, радио)", "U7"], ["ο Κόλπος των Κοραλλίων", "Коралловый залив (Coral Bay)", "U7"], ["η γειτονιά", "район, квартал", "U8"], ["η συσκευασία", "упаковка", "U8"], ["η φρατζόλα", "буханка", "U8"], ["η κάρτα πελάτη", "карта клиента", "U8"], ["ο γάμος", "свадьба", "U9"], ["ο εμπορικός δρόμος", "торговая улица", "U9"], ["η μέση", "талия", "U9"], ["η τρύπα", "дырка", "U9"], ["η πελάτισσα", "клиентка", "U9"], ["ο Δημοτικός Κήπος", "Городской сад", "U10"], ["ο ψαράς", "рыбак, торговец рыбой", "U10"], ["ο φούρνος", "духовка", "U10"], ["ο θόρυβος", "шум", "U11"], ["ο μεσίτης", "риелтор, агент", "U11"], ["ο κήπος", "сад", "Другое"], ["η κονσόλα", "игровая приставка", "Другое"], ["ο όμιλος", "кружок, клуб (в школе)", "Другое"], ["η φυσική", "физика", "Другое"], ["η ταυτοποίηση", "идентификация (KYC)", "Другое"], ["επικοινωνώ με κάποιον", "общаюсь, связываюсь с кем-то", "Другое"], ["ανοίγω λογαριασμό", "открываю счёт", "Другое"], ["η κατάθεση", "взнос, пополнение счёта", "Другое"], ["η κάρτα ανάληψης", "дебетовая карта", "Другое"], ["εξυπηρετώ", "обслуживаю", "Другое"], ["η διεύθυνση κατοικίας", "адрес проживания", "Другое"], ["η καλύτερη εφαρμογή", "лучшее приложение", "Другое"], ["ο φάκελος", "папка", "Другое"], ["η συνέντευξη", "интервью", "Другое"], ["η σύνταξη", "пенсия", "Другое"], ["η συνάντηση", "встреча", "Другое"], ["συναντιέμαι", "встречаться (друг с другом)", "Другое"], ["η σύσκεψη", "совещание", "Другое"], ["η αλοιφή", "мазь", "U18"], ["ο πυρετός", "температура, жар", "U18"], ["ο μικροβιολόγος", "лаборатория (врач-микробиолог)", "U18"], ["χάνω κιλά", "худеть", "U18"], ["προλαβαίνω", "успевать", "U18"], ["ο βήχας", "кашель", "U18"], ["η θεραπεία", "лечение", "U18"], ["η συνταγή", "рецепт", "U18"], ["εφημερεύω", "дежурить (аптека, больница)", "U18"], ["παίρνω τηλέφωνο", "звонить", "U18"], ["βάζω θερμόμετρο", "мерить температуру", "U18"], ["κλείνω ραντεβού", "записаться на приём", "U18"], ["ξυπνάω", "просыпаться", "U18"], ["μπαίνω", "входить", "U18"], ["βγαίνω", "выходить", "U18"], ["βγάζω", "снимать", "U18"], ["πιάνω", "ловить, хватать", "U18"], ["κάθομαι", "сидеть, садиться", "U18"], ["ο ιδρώτας", "пот", "U18"], ["ο καθαρισμός δοντιών", "чистка зубов (у стоматолога)", "U18"], ["προτείνω", "предлагать", "U18"], ["η ανάληψη", "снятие денег", "U18"], ["φοβάμαι", "бояться", "U18"], ["η καμπάνα", "колокол", "U11"], ["η μυρωδιά", "запах", "U11"], ["ο παραλιακός δρόμος", "набережная", "U11"], ["ο φοίνικας", "пальма", "U11"], ["η άκρη", "край, конец", "U11"], ["αφήνω", "оставлять", "U11"], ["η περιγραφή", "описание", "U11"], ["χτυπάω το κουδούνι", "звонить в дверь", "U11"], ["η γωνία", "угол", "U11"], ["ο χιονοπόλεμος", "игра в снежки", "U12"], ["ο χιονάνθρωπος", "снеговик", "U12"], ["κάνω σκι", "кататься на лыжах", "U12"], ["η πίστα", "трасса (лыжная)", "U12"], ["κατεβαίνω", "спускаться", "U12"], ["η ομίχλη", "туман", "U12"], ["επισκέπτομαι", "посещать", "U12"], ["φωνάζω", "кричать", "U12"], ["σηκώνω το τηλέφωνο", "брать трубку", "U12"], ["η βάρκα", "лодка", "U12"], ["ο ροφός", "групер (рыба)", "U12"], ["η μαρίδα", "мелкая рыбёшка (маридес)", "U12"], ["τραβάω", "тянуть", "U12"], ["κουνιέμαι", "качаться, двигаться", "U12"], ["ο κουβάς", "ведро", "U12"], ["η υγρασία", "влажность, сырость", "U12"], ["ψήνω", "жарить, запекать", "U12"], ["καλώ", "приглашать", "U12"], ["παίζω", "играть", "Другое"], ["ο βοσκός", "пастух", "U13"], ["προσέχω", "присматривать", "U13"], ["μεταφέρω", "перевозить", "U13"], ["ερωτεύομαι", "влюбляться", "U13"], ["χορεύω", "танцевать", "U13"], ["γεννιέμαι", "рождаться", "U13"], ["γνωρίζω", "знакомиться", "U13"], ["παντρεύομαι", "жениться, выходить замуж", "U13"], ["πεθαίνω", "умирать", "U13"], ["χτίζω", "строить", "U13"], ["σπουδάζω", "учиться (в вузе)", "U13"], ["καθυστερώ", "задерживаться, опаздывать", "U13"], ["δανείζω", "одалживать (кому-то)", "U13"], ["ο φορτιστής", "зарядка (устройство)", "U13"], ["η μπαταρία", "батарея, аккумулятор", "U13"], ["η δικαιολογία", "предлог, отговорка", "U13"], ["ανακαλύπτω", "обнаруживать, открывать", "U13"], ["ψάχνω", "искать", "U13"], ["χρωστάω", "быть должным", "U13"], ["γελάω", "смеяться", "U13"], ["χωρίζω", "расставаться", "U13"], ["η υπομονή", "терпение", "U13"], ["γιορτάζω", "праздновать", "U14"], ["αποφασίζω", "решать", "U14"], ["η συζήτηση", "обсуждение, разговор", "U14"], ["στήνω σκηνή", "ставить палатку", "U14"], ["ανάβω φωτιά", "разжигать огонь", "U14"], ["κοιμάμαι", "спать", "U14"], ["ξεκουράζομαι", "отдыхать", "U14"], ["η κουβέντα", "разговор, беседа", "U14"], ["η λύση", "решение (проблемы)", "U14"], ["φιλοξενώ", "принимать гостей", "U14"], ["κερνάω", "угощать", "U14"], ["μπαίνω σε σύσκεψη", "идти на совещание", "U14"], ["παρουσιάζω", "представлять, презентовать", "U14"], ["ο αυτοκινητόδρομος", "автомагистраль", "U14"], ["συναντάω πελάτη", "встречаться с клиентом", "U14"], ["η αλυσίδα", "сеть (магазинов)", "U14"], ["υπογράφω", "подписывать", "U14"], ["παραγγέλνω", "заказывать", "U14"], ["ετοιμάζω", "готовить, подготавливать", "U14"], ["η αναφορά", "отчёт", "U14"], ["η λειτουργία", "работа, функционирование", "U14"], ["η διοργάνωση", "организация (мероприятия)", "U14"], ["μεγαλώνω", "расти, вырастать", "U15"], ["ο πολιτικός μηχανικός", "инженер-строитель", "U15"], ["μετακομίζω", "переезжать", "U15"], ["δέχομαι", "принимать, соглашаться", "U15"], ["προσαρμόζομαι", "адаптироваться", "U15"], ["η προφορά", "произношение, акцент", "U15"], ["ο συμμαθητής", "одноклассник", "U15"], ["βγαίνω στη σύνταξη", "выходить на пенсию", "U15"], ["φυτεύω", "сажать (растения)", "U15"], ["η ανανέωση", "продление, обновление", "U19"], ["η εφορία", "налоговая", "U19"], ["η σύμβαση εργασίας", "трудовой договор", "U19"], ["η άδεια οδήγησης", "водительские права", "U19"], ["η ημερομηνία λήξης", "срок годности", "U19"], ["η γραφειοκρατία", "бюрократия", "U19"], ["ειδοποιώ", "уведомлять", "U19"], ["ταλαιπωρούμαι", "мучиться, мытариться", "U19"], ["η υπεύθυνη δήλωση", "официальное заявление (под ответственность)", "U19"], ["η προμήθεια", "комиссия (банка)", "U19"], ["η επιταγή", "чек (банковский)", "U19"], ["ο ιδιοκτήτης", "владелец, хозяин (квартиры)", "U15"], ["η θερμοκρασία", "температура (воздуха)", "U15"], ["η μπανιέρα", "ванна", "U15"], ["επισκευάζω", "ремонтировать", "U15"], ["αφαιρώ", "вычитать, удерживать", "U15"], ["ενημερώνω", "сообщать, информировать", "U15"], ["λείπω", "отсутствовать, быть в отъезде", "U15"], ["η κατανόηση", "понимание", "U15"], ["η γειτόνισσα", "соседка", "U15"], ["η κωμωδία", "комедия", "U16"], ["ενθουσιάζομαι", "восторгаться, загораться идеей", "U16"], ["η αίθουσα", "зал", "U16"], ["η πεζοπορία", "пеший поход, хайкинг", "U16"], ["ο βράχος", "скала", "U16"], ["προσθέτω", "добавлять", "U16"], ["η συναυλία", "концерт", "U16"], ["η παρέα", "компания (друзей)", "U16"], ["η δραστηριότητα", "занятие, активность", "U16"]];
+
 // Transitive verbs for "την/τη = её"
 const FN_PRON_VERBS = ["αγαπάω","βλέπω","ξέρω","περιμένω","ρωτάω","βοηθάω","ακούω","καταλαβαίνω","θυμάμαι","ψάχνω",
   "βρίσκω","παίρνω","φέρνω","αφήνω","κλείνω","ανοίγω","πληρώνω","συναντάω","γνωρίζω","καλώ","ξεχνάω","χάνω",
@@ -6240,6 +6243,10 @@ const FN_PRON_VERBS = ["αγαπάω","βλέπω","ξέρω","περιμένω"
 // 2nd person singular present for μην + verb
 function fn2sg(v, g) {
   const AB = { "λέω":"λες", "τρώω":"τρως", "ακούω":"ακούς", "κλαίω":"κλαις" };
+  if (!g) {                                   // not in VERB_FORMS — guess the type from the ending
+    if (/άω$/.test(v)) g = "B1"; else if (/άμαι$/.test(v)) g = "G2"; else if (/ιέμαι$/.test(v)) return v.replace(/ιέμαι$/, "ιέσαι");
+    else if (/ομαι$/.test(v)) g = "G1"; else if (/[^ώ]ω$/.test(v) || v === "ω") g = "A"; else return null;
+  }
   if (g === "AB") return AB[v] || null;
   if (g === "A"  && /ω$/.test(v))    return v.replace(/ω$/, "εις");
   if (g === "B1" && /άω$/.test(v))   return v.replace(/άω$/, "άς");
@@ -6257,7 +6264,15 @@ const FN_FORMS = {
 function fnShort(en) { return (en || "").split("/")[0].trim(); }
 
 // Build the full pool of candidate items for the chosen categories
-function fnBuildPool(cats) {
+// Accusative of a masculine phrase: drop -ς of the leading words (ο εμπορικός δρόμος → εμπορικό δρόμο)
+function fnMascAcc(n) {
+  const ws = n.split(" "); let i = 0;
+  while (i < ws.length && /ς$/.test(ws[i])) { ws[i] = ws[i].slice(0, -1); i++; }
+  return ws.join(" ");
+}
+
+function fnBuildPool(cats, src = "all", units = null) {
+  if (src === "mine") return fnBuildMine(cats, units);
   const items = [];
   const seen = new Set();
   const add = (cat, rest, tr) => {
@@ -6313,6 +6328,43 @@ function fnBuildPool(cats) {
   return items;
 }
 
+// Pool from the lesson dictionary only (phrases built from Max's own words)
+function fnBuildMine(cats, units) {
+  const items = [], seen = new Set();
+  const add = (cat, rest, tr) => {
+    const key = cat + "|" + rest;
+    if (seen.has(key) || !rest) return;
+    seen.add(key);
+    const r = cat === "ton" ? { keep:true, why:"τον — мужской род: ν пишется всегда (τον, έναν, αυτόν)" } : fnRule(rest);
+    const [full, short] = FN_FORMS[cat];
+    items.push({ cat, rest, tr, answer: r.keep ? full : short, options: [full, short], why: r.why });
+  };
+  const words = FN_MY_WORDS.filter(w => !units || units.includes(w[2]));
+  words.forEach(([gr, ru]) => {
+    if (gr.startsWith("η ")) {
+      let n = gr.slice(2);
+      if (/(ος|ός)$/.test(n.split(" ")[0])) n = n.replace(/ς(?=\s|$)/, "");
+      if (cats.includes("art"))  add("art", n, ru);
+      if (cats.includes("stin")) add("stin", n, "в/на: " + ru);
+    } else if (gr.startsWith("ο ")) {
+      if (cats.includes("ton")) add("ton", fnMascAcc(gr.slice(2)), ru);
+    } else {
+      const [v, ...tail] = gr.split(" ");
+      const f = VERB_FORMS[v];
+      if (cats.includes("den")) {
+        add("den", gr, "не · " + ru);
+        if (f && f[2] && f[2].startsWith("θα ")) add("den", [f[2], ...tail].join(" "), "не буду · " + ru);
+      }
+      if (cats.includes("min") && !VT_SKIP.has(v)) {
+        const s2 = fn2sg(v, f ? f[0] : null);
+        if (s2) add("min", [s2, ...tail].join(" "), "не …! · " + ru);
+      }
+      if (cats.includes("pron") && FN_PRON_VERBS.includes(v) && tail.length === 0) add("pron", v, "её / это · " + ru);
+    }
+  });
+  return items;
+}
+
 // Pick n items, balanced across categories and across keep/drop answers
 function fnPick(pool, cats, n) {
   const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -6335,7 +6387,14 @@ function FinalNuTrainer() {
   const [showRule, setShowRule] = useState(true);
   const [cats, setCats]   = useState(["art","stin","pron","den","min","ton"]);
   const [cnt, setCnt]     = useState(20);
+  const [src, setSrc]     = useState("mine");   // mine = lesson dictionary | all = whole app dictionary
+  const [units, setUnits] = useState(null);     // null = all units
   const [phase, setPhase] = useState("setup"); // setup | game | result
+  const UNITS = React.useMemo(() => {
+    const u = [...new Set(FN_MY_WORDS.map(w => w[2]))];
+    return u.sort((a, b) => (a === "Другое") - (b === "Другое") || (parseInt(a.slice(1)) - parseInt(b.slice(1))));
+  }, []);
+  const avail = React.useMemo(() => fnBuildPool(cats, src, units).length, [cats, src, units]);
   const [qs, setQs]       = useState([]);
   const [qi, setQi]       = useState(0);
   const [chosen, setChosen] = useState(null);
@@ -6348,7 +6407,7 @@ function FinalNuTrainer() {
     border: on ? `1.5px solid ${P}` : "0.5px solid #ddd", background: on ? PL : "white", color: on ? "#3C3489" : "#555" });
 
   function start() {
-    const pool = fnBuildPool(cats);
+    const pool = fnBuildPool(cats, src, units);
     setQs(fnPick(pool, cats, cnt)); setQi(0); setChosen(null); setWrong([]); setPhase("game");
   }
   function next() {
@@ -6396,6 +6455,22 @@ function FinalNuTrainer() {
   if (phase === "setup") return (
     <div>
       {rule}
+      <div style={{ fontSize:12, color:"#888", fontWeight:500, marginBottom:6 }}>Слова:</div>
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom: src === "mine" ? 8 : "1rem" }}>
+        <button style={chip(src==="mine")} onClick={()=>setSrc("mine")}>📒 Мои уроки</button>
+        <button style={chip(src==="all")} onClick={()=>setSrc("all")}>📚 Весь словарь</button>
+      </div>
+      {src === "mine" && (
+        <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:"1rem" }}>
+          <button style={{ ...chip(!units), padding:"4px 10px", fontSize:12 }} onClick={()=>setUnits(null)}>Все</button>
+          {UNITS.map(u => {
+            const on = !!units && units.includes(u);
+            return <button key={u} style={{ ...chip(on), padding:"4px 10px", fontSize:12 }}
+              onClick={()=>setUnits(p => { const cur = p || []; const nx = cur.includes(u) ? cur.filter(x=>x!==u) : [...cur, u]; return nx.length ? nx : null; })}>
+              {u === "Другое" ? "разговоры" : u.replace("U", "Unit ")}</button>;
+          })}
+        </div>
+      )}
       <div style={{ fontSize:12, color:"#888", fontWeight:500, marginBottom:6 }}>Что тренировать:</div>
       <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:"1rem" }}>
         {FN_CATS.map(c => {
@@ -6408,8 +6483,8 @@ function FinalNuTrainer() {
       <div style={{ display:"flex", gap:6, marginBottom:"1.2rem" }}>
         {[10,20,40].map(n => <button key={n} style={chip(cnt===n)} onClick={()=>setCnt(n)}>{n}</button>)}
       </div>
-      <button onClick={start} style={{ width:"100%", padding:"12px", borderRadius:10, border:"none", background:P, color:"white", fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-        Start →
+      <button onClick={start} disabled={!avail} style={{ width:"100%", padding:"12px", borderRadius:10, border:"none", background: avail ? P : "#ccc", color:"white", fontSize:15, fontWeight:600, cursor: avail ? "pointer" : "default", fontFamily:"inherit" }}>
+        Start → <span style={{ fontWeight:400, fontSize:12, opacity:.85 }}>({Math.min(cnt, avail)} из {avail} фраз)</span>
       </button>
     </div>
   );
@@ -10369,7 +10444,7 @@ function App() {
       {/* header */}
       <div style={{ background:"#EEEDFE", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"10px 16px", marginBottom:6, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.91-2240</span></div>
+          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.92-2255</span></div>
           <div style={{ fontSize:15, fontWeight:500, color:"#26215C" }}>A1–B1 · {WORDS.length} words · {TOPICS.length-1} topics</div>
         </div>
         <div style={{ marginLeft:"auto", display:"flex", gap:6, alignItems:"center" }}>
