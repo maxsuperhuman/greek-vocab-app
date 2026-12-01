@@ -6180,6 +6180,310 @@ function validateTensesSentences(sentences) {
   });
 }
 
+// ─── Τελικό -ν trainer: την/τη, στην/στη, δεν/δε, μην/μη + τον (always ν) ───
+const FN_STRIP = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Returns { keep:bool, why:string } for the word that follows the -ν word
+function fnRule(next) {
+  const n = FN_STRIP(next.trim());
+  const c = n[0] || "";
+  if ("αεηιουω".includes(c)) return { keep:true, why:`${next[0]} — гласная → ν остаётся` };
+  for (const d of ["μπ","ντ","γκ","τσ","τζ"]) if (n.startsWith(d)) return { keep:true, why:`${d} — как ${ {μπ:"π",ντ:"τ",γκ:"κ",τσ:"τ",τζ:"τ"}[d] } → ν остаётся` };
+  if (c === "ξ") return { keep:true, why:"ξ = κσ → ν остаётся" };
+  if (c === "ψ") return { keep:true, why:"ψ = πσ → ν остаётся" };
+  if ("κπτ".includes(c)) return { keep:true, why:`${c} — из κ π τ → ν остаётся` };
+  return { keep:false, why:`${c} — не κ/π/τ и не гласная → ν пропадает` };
+}
+
+const FN_CATS = [
+  { id:"art",  label:"την / τη",      sub:"артикль" },
+  { id:"stin", label:"στην / στη",    sub:"в, на" },
+  { id:"pron", label:"την / τη",      sub:"её (+ глагол)" },
+  { id:"den",  label:"δεν / δε",      sub:"не" },
+  { id:"min",  label:"μην / μη",      sub:"не (запрет)" },
+  { id:"ton",  label:"τον ⚠",         sub:"ловушка: ν всегда" },
+];
+
+// Curated phrases from the course (days, places, seasons, set phrases)
+const FN_FIXED = [
+  ["art","Κυριακή","в воскресенье"],["art","Δευτέρα","в понедельник"],["art","Τρίτη","во вторник"],
+  ["art","Τετάρτη","в среду"],["art","Πέμπτη","в четверг"],["art","Παρασκευή","в пятницу"],
+  ["art","άνοιξη","весной"],["art","μέρα","день"],["art","νύχτα","ночью"],["art","εβδομάδα","неделю"],
+  ["art","Πρωτοχρονιά","на Новый год"],["art","ώρα","время, час"],["art","μητέρα μου","мою маму"],
+  ["art","γυναίκα μου","мою жену"],["art","πόρτα","дверь"],["art","τηλεόραση","телевизор"],
+  ["stin","Λεμεσό","в Лимассоле"],["stin","Λευκωσία","в Никосии"],["stin","Λάρνακα","в Ларнаке"],
+  ["stin","Πάφο","в Пафосе"],["stin","Αγία Νάπα","в Айя-Напе"],["stin","Κύπρο","на Кипре"],
+  ["stin","Ελλάδα","в Греции"],["stin","Αθήνα","в Афинах"],["stin","Θεσσαλονίκη","в Салониках"],
+  ["stin","Ρωσία","в России"],["stin","Μόσχα","в Москве"],["stin","Γερμανία","в Германии"],
+  ["stin","Ιταλία","в Италии"],["stin","Ευρώπη","в Европе"],["stin","Λευκωσία","в Никосию"],
+  ["stin","μία","в час (στη μία)"],["stin","θάλασσα","на море"],["stin","παραλία","на пляже"],
+  ["stin","πόλη","в городе"],["stin","τράπεζα","в банке"],["stin","δουλειά","на работе"],
+  ["stin","κουζίνα","на кухне"],["stin","τάξη","в классе"],["stin","αγορά","на рынке"],
+  ["den","μου αρέσει","мне не нравится"],["den","το ξέρω","я этого не знаю"],["den","τον ξέρω","я его не знаю"],
+  ["den","σε καταλαβαίνω","я тебя не понимаю"],["den","πειράζει","ничего страшного"],
+  ["den","θα έρθω","я не приду"],["den","θα πάω","я не пойду"],["den","έχω χρόνο","у меня нет времени"],
+  ["den","μπορώ","я не могу"],["den","ξέρω","я не знаю"],["den","βλέπω","я не вижу"],
+  ["den","υπάρχει","нет (не существует)"],["den","τη βλέπω","я её не вижу"],["den","της είπα","я ей не сказал"],
+  ["min","ανησυχείς","не волнуйся"],["min","φοβάσαι","не бойся"],["min","ξεχάσεις","не забудь"],
+  ["min","το πεις","не говори это"],["min","μου πεις","не говори мне"],["min","τρέχεις","не беги"],
+  ["min","είσαι","не будь"],["min","αργήσεις","не опаздывай"],["min","καπνίζετε","не курите"],
+  ["min","βιάζεσαι","не торопись"],["min","στενοχωριέσαι","не расстраивайся"],["min","τον ενοχλείς","не беспокой его"],
+  ["ton","φίλο μου","моего друга"],["ton","Γιώργο","Георгия"],["ton","Μάιο","в мае"],["ton","χειμώνα","зимой"],
+  ["ton","καφέ","кофе"],["ton","λογαριασμό","счёт"],["ton","γιατρό","врача"],["ton","δρόμο","дорогу"],
+  ["ton","σκύλο","собаку"],["ton","μπαμπά","папу"],["ton","άντρα μου","моего мужа"],["ton","Πέτρο","Петра"],
+];
+
+// Transitive verbs for "την/τη = её"
+const FN_PRON_VERBS = ["αγαπάω","βλέπω","ξέρω","περιμένω","ρωτάω","βοηθάω","ακούω","καταλαβαίνω","θυμάμαι","ψάχνω",
+  "βρίσκω","παίρνω","φέρνω","αφήνω","κλείνω","ανοίγω","πληρώνω","συναντάω","γνωρίζω","καλώ","ξεχνάω","χάνω",
+  "πουλάω","αγοράζω","θέλω","κοιτάζω","πλένω","διαβάζω","γράφω","τελειώνω","χρησιμοποιώ","στέλνω","δοκιμάζω"];
+
+// 2nd person singular present for μην + verb
+function fn2sg(v, g) {
+  const AB = { "λέω":"λες", "τρώω":"τρως", "ακούω":"ακούς", "κλαίω":"κλαις" };
+  if (g === "AB") return AB[v] || null;
+  if (g === "A"  && /ω$/.test(v))    return v.replace(/ω$/, "εις");
+  if (g === "B1" && /άω$/.test(v))   return v.replace(/άω$/, "άς");
+  if (g === "B2" && /ώ$/.test(v))    return v.replace(/ώ$/, "είς");
+  if (g === "G1" && /ομαι$/.test(v)) return v.replace(/ομαι$/, "εσαι");
+  if (g === "G2" && /άμαι$/.test(v)) return v.replace(/άμαι$/, "άσαι");
+  return null;
+}
+
+const FN_FORMS = {
+  art:  ["την","τη"], stin: ["στην","στη"], pron: ["την","τη"],
+  den:  ["δεν","δε"], min:  ["μην","μη"],   ton:  ["τον","το"],
+};
+
+function fnShort(en) { return (en || "").split("/")[0].trim(); }
+
+// Build the full pool of candidate items for the chosen categories
+function fnBuildPool(cats) {
+  const items = [];
+  const seen = new Set();
+  const add = (cat, rest, tr) => {
+    const key = cat + "|" + rest;
+    if (seen.has(key) || !rest) return;
+    seen.add(key);
+    const r = cat === "ton" ? { keep:true, why:"τον — мужской род: ν пишется всегда (τον, έναν, αυτόν)" } : fnRule(rest);
+    const [full, short] = FN_FORMS[cat];
+    items.push({ cat, rest, tr, answer: r.keep ? full : short, options: [full, short], why: r.why });
+  };
+  FN_FIXED.forEach(([c, rest, tr]) => { if (cats.includes(c)) add(c, rest, tr); });
+
+  if (cats.includes("art") || cats.includes("stin")) {
+    WORDS.forEach(w => {
+      if (!/^η [^\/(),]+$/.test(w[0])) return;
+      let n = w[0].slice(2).trim();
+      if (/(ος|ός)$/.test(n)) n = n.slice(0, -1);          // η οδός → την οδό
+      if (cats.includes("art"))  add("art",  n, fnShort(w[2]));
+      if (cats.includes("stin")) add("stin", n, "in / at: " + fnShort(w[2]));
+    });
+  }
+  if (cats.includes("ton")) {
+    WORDS.forEach(w => {
+      if (!/^ο [^\/(),]+$/.test(w[0])) return;
+      const n = w[0].slice(2).trim().replace(/ς$/, "");     // ο φίλος → τον φίλο
+      add("ton", n, fnShort(w[2]));
+    });
+  }
+  if (cats.includes("pron")) {
+    FN_PRON_VERBS.forEach(v => {
+      const w = WORDS.find(x => x[0] === v);
+      add("pron", v, "её / это: " + (w ? fnShort(w[2]) : v));
+    });
+  }
+  if (cats.includes("den")) {
+    WORDS.forEach(w => {
+      if (w[3] !== "Verbs" || /[\/(),]/.test(w[0])) return;
+      add("den", w[0], "не · " + fnShort(w[2]));
+    });
+    Object.entries(VERB_FORMS).forEach(([v, f]) => {
+      if (VT_SKIP.has(v) || !f[2] || !f[2].startsWith("θα ")) return;
+      if (Math.random() < 0.15) add("den", f[2], "не буду · " + v);   // δε θα … (a few)
+    });
+  }
+  if (cats.includes("min")) {
+    Object.entries(VERB_FORMS).forEach(([v, f]) => {
+      if (VT_SKIP.has(v)) return;
+      const s = fn2sg(v, f[0]);
+      const w = WORDS.find(x => x[0] === v);
+      if (s) add("min", s, "не …! · " + (w ? fnShort(w[2]) : v));
+    });
+  }
+  return items;
+}
+
+// Pick n items, balanced across categories and across keep/drop answers
+function fnPick(pool, cats, n) {
+  const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  const buckets = {};
+  shuffle(pool).forEach(it => {
+    const k = it.cat + (it.answer === FN_FORMS[it.cat][0] ? "+" : "-");
+    (buckets[k] = buckets[k] || []).push(it);
+  });
+  const keys = shuffle(Object.keys(buckets));
+  const out = [];
+  let i = 0;
+  while (out.length < n && keys.some(k => buckets[k].length)) {
+    const k = keys[i++ % keys.length];
+    if (buckets[k].length) out.push(buckets[k].pop());
+  }
+  return shuffle(out);
+}
+
+function FinalNuTrainer() {
+  const [showRule, setShowRule] = useState(true);
+  const [cats, setCats]   = useState(["art","stin","pron","den","min","ton"]);
+  const [cnt, setCnt]     = useState(20);
+  const [phase, setPhase] = useState("setup"); // setup | game | result
+  const [qs, setQs]       = useState([]);
+  const [qi, setQi]       = useState(0);
+  const [chosen, setChosen] = useState(null);
+  const [wrong, setWrong] = useState([]);
+  const timer = React.useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const P = "#534AB7", PL = "#EEEDFE";
+  const chip = on => ({ padding:"6px 12px", borderRadius:20, cursor:"pointer", fontFamily:"inherit", fontSize:13,
+    border: on ? `1.5px solid ${P}` : "0.5px solid #ddd", background: on ? PL : "white", color: on ? "#3C3489" : "#555" });
+
+  function start() {
+    const pool = fnBuildPool(cats);
+    setQs(fnPick(pool, cats, cnt)); setQi(0); setChosen(null); setWrong([]); setPhase("game");
+  }
+  function next() {
+    clearTimeout(timer.current);
+    setChosen(null);
+    if (qi + 1 >= qs.length) setPhase("result"); else setQi(qi + 1);
+  }
+  function pick(opt) {
+    if (chosen) return;
+    const q = qs[qi];
+    setChosen(opt);
+    if (opt === q.answer) timer.current = setTimeout(next, 800);
+    else setWrong(w => [...w, q]);
+  }
+
+  const rule = (
+    <div style={{ background:"#FAFAFF", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"12px 14px", marginBottom:"1rem", fontSize:13, color:"#333", lineHeight:1.5 }}>
+      <div onClick={()=>setShowRule(!showRule)} style={{ display:"flex", alignItems:"center", cursor:"pointer" }}>
+        <b style={{ color:"#26215C" }}>Правило конечного -ν</b>
+        <span style={{ marginLeft:"auto", fontSize:12, color:P }}>{showRule ? "скрыть ▲" : "показать ▼"}</span>
+      </div>
+      {showRule && (<div style={{ marginTop:8 }}>
+        <div>Касается: <b>την, στην, δεν, μην, αυτήν</b></div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, margin:"8px 0" }}>
+          <div style={{ background:"#E1F5EE", borderRadius:8, padding:"8px 10px" }}>
+            <div style={{ fontWeight:600, color:"#0F6E56", marginBottom:3 }}>ν остаётся</div>
+            <div>гласные: α ε η ι ο υ ω</div>
+            <div><b>κ π τ</b> · ξ ψ</div>
+            <div>μπ ντ γκ τσ τζ</div>
+          </div>
+          <div style={{ background:"#FCEBEB", borderRadius:8, padding:"8px 10px" }}>
+            <div style={{ fontWeight:600, color:"#A32D2D", marginBottom:3 }}>ν пропадает</div>
+            <div>β γ δ ζ θ</div>
+            <div>λ μ ν ρ σ φ χ</div>
+          </div>
+        </div>
+        <div>💡 ν остаётся, если дальше гласная или звук <b>κ / π / τ</b> (ξ = κσ, ψ = πσ, μπ, ντ, γκ, τσ, τζ).</div>
+        <div>⚠ <b>τον, έναν, αυτόν</b> — ν всегда (иначе спутаешь с το, ένα).</div>
+        <div style={{ color:"#888", fontSize:12 }}>На практике δεν и μην часто пишут с ν всегда — здесь тренируем по правилу учебника.</div>
+        <div style={{ color:"#888", fontSize:12, marginTop:4 }}>Примеры: την Κυριακή · τη Δευτέρα · στην Πάφο · στη Λεμεσό · δεν έχω · δε θέλω · μην ανησυχείς · μη φοβάσαι · τον Γιώργο</div>
+      </div>)}
+    </div>
+  );
+
+  if (phase === "setup") return (
+    <div>
+      {rule}
+      <div style={{ fontSize:12, color:"#888", fontWeight:500, marginBottom:6 }}>Что тренировать:</div>
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:"1rem" }}>
+        {FN_CATS.map(c => {
+          const on = cats.includes(c.id);
+          return <button key={c.id} style={chip(on)} onClick={()=>setCats(p => on ? (p.length > 1 ? p.filter(x=>x!==c.id) : p) : [...p, c.id])}>
+            {c.label} <span style={{ fontSize:11, color:"#999" }}>{c.sub}</span></button>;
+        })}
+      </div>
+      <div style={{ fontSize:12, color:"#888", fontWeight:500, marginBottom:6 }}>Сколько:</div>
+      <div style={{ display:"flex", gap:6, marginBottom:"1.2rem" }}>
+        {[10,20,40].map(n => <button key={n} style={chip(cnt===n)} onClick={()=>setCnt(n)}>{n}</button>)}
+      </div>
+      <button onClick={start} style={{ width:"100%", padding:"12px", borderRadius:10, border:"none", background:P, color:"white", fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
+        Start →
+      </button>
+    </div>
+  );
+
+  if (phase === "result") {
+    const score = qs.length - wrong.length;
+    return (
+      <div>
+        <div style={{ textAlign:"center", padding:"1rem 0" }}>
+          <div style={{ fontSize:34, fontWeight:600, color:"#26215C" }}>{score}/{qs.length}</div>
+          <div style={{ fontSize:13, color:"#888" }}>{score === qs.length ? "Идеально! 🎉" : "Ошибки — ниже"}</div>
+        </div>
+        {wrong.length > 0 && (
+          <div style={{ border:"0.5px solid #eee", borderRadius:10, marginBottom:"1rem" }}>
+            {wrong.map((q, i) => (
+              <div key={i} style={{ padding:"8px 12px", borderTop: i ? "0.5px solid #eee" : "none", fontSize:14 }}>
+                <b style={{ color:"#0F6E56" }}>{q.answer}</b> {q.rest} <span style={{ fontSize:12, color:"#999" }}>· {q.tr}</span>
+                <div style={{ fontSize:12, color:"#666" }}>{q.why}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ display:"flex", gap:8 }}>
+          {wrong.length > 0 && <button onClick={()=>{ setQs(wrong.map(q=>q).sort(()=>Math.random()-0.5)); setQi(0); setWrong([]); setChosen(null); setPhase("game"); }}
+            style={{ flex:1, padding:"11px", borderRadius:10, border:`1px solid ${P}`, background:"white", color:P, fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>Повторить ошибки</button>}
+          <button onClick={start} style={{ flex:1, padding:"11px", borderRadius:10, border:"none", background:P, color:"white", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>Новый набор</button>
+          <button onClick={()=>setPhase("setup")} style={{ padding:"11px 14px", borderRadius:10, border:"0.5px solid #ddd", background:"white", color:"#555", fontSize:14, cursor:"pointer", fontFamily:"inherit" }}>⚙</button>
+        </div>
+      </div>
+    );
+  }
+
+  const q = qs[qi];
+  if (!q) return null;
+  const ok = chosen && chosen === q.answer;
+  return (
+    <div>
+      <div style={{ display:"flex", alignItems:"center", fontSize:12, color:"#888", marginBottom:8 }}>
+        <span>{qi + 1}/{qs.length}</span>
+        <span style={{ marginLeft:8, color:"#c33" }}>{wrong.length ? `✗ ${wrong.length}` : ""}</span>
+        <button onClick={()=>setPhase("setup")} style={{ marginLeft:"auto", border:"none", background:"none", color:"#888", cursor:"pointer", fontSize:12, fontFamily:"inherit" }}>✕ выйти</button>
+      </div>
+      <div style={{ height:4, background:"#eee", borderRadius:2, overflow:"hidden", marginBottom:"1.2rem" }}>
+        <div style={{ width:`${qi / qs.length * 100}%`, height:"100%", background:P }}/>
+      </div>
+      <div style={{ textAlign:"center", padding:"1.4rem 0.5rem", border:"0.5px solid #eee", borderRadius:14, marginBottom:"1rem" }}>
+        <div style={{ fontSize:26, fontWeight:500, color:"#1a1714" }}>
+          <span style={{ display:"inline-block", minWidth:60, borderBottom: chosen ? "none" : `2px solid ${P}`, color: chosen ? (ok ? "#0F6E56" : "#A32D2D") : P }}>
+            {chosen ? q.answer : " "}
+          </span>{" "}
+          <span><b style={{ color: chosen ? "#BA7517" : "inherit" }}>{q.rest[0]}</b>{q.rest.slice(1)}</span>
+        </div>
+        <div style={{ fontSize:13, color:"#999", marginTop:6 }}>{q.tr}</div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+        {q.options.map(o => {
+          let bg = "white", border = "0.5px solid #ddd", color = "#222";
+          if (chosen) {
+            if (o === q.answer) { bg = "#E1F5EE"; border = "1.5px solid #1D9E75"; color = "#0F6E56"; }
+            else if (o === chosen) { bg = "#FCEBEB"; border = "1.5px solid #E24B4A"; color = "#A32D2D"; }
+          }
+          return <button key={o} onClick={()=>pick(o)} style={{ padding:"16px 8px", borderRadius:12, background:bg, border, color, fontSize:22, fontWeight:600, cursor: chosen ? "default" : "pointer", fontFamily:"inherit" }}>{o}</button>;
+        })}
+      </div>
+      {chosen && (
+        <div style={{ marginTop:"1rem", padding:"10px 12px", borderRadius:10, background: ok ? "#E1F5EE" : "#FFF7E6", fontSize:13, color:"#333" }}>
+          <b>{q.answer} {q.rest}</b> — {q.why}
+          {!ok && <button onClick={next} style={{ display:"block", width:"100%", marginTop:10, padding:"10px", borderRadius:10, border:"none", background:P, color:"white", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>Дальше →</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ArticlesTab({ mastery, rec }) {
   const [mode, setMode]   = useState(null); // null | "gender" | "cases" | "tenses"
   const [topics, setTopics] = useState(["All"]); // multiselect for cases; single for gender
@@ -6506,6 +6810,35 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
     } catch(e) { setExplanation("Ошибка: " + e.message); }
   }
 
+  // Mode picker (shared by setup screen and the -ν trainer)
+  const modePicker = (
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(140px, 1fr))", gap:10, marginBottom:"1.2rem" }}>
+        {[
+          { id:"gender",  emoji:"🏷️", title:"Gender",  desc:"See a noun — pick ο / η / το" },
+          { id:"cases",   emoji:"📐", title:"Cases",   desc:"Fill in the article in a sentence (acc / gen)" },
+          { id:"tenses",  emoji:"⏱️", title:"Verbs",   desc:"Fill in the verb — tense & person" },
+          { id:"finaln",  emoji:"ν",  title:"Τελικό -ν", desc:"την или τη? δεν или δε?" },
+        ].map(m => (
+          <div key={m.id} onClick={()=>setMode(m.id)} style={{ opacity: (m.id==="finaln" || articleMap || !needsKey) ? 1 : 0.4, pointerEvents: (m.id==="finaln" || articleMap || !needsKey) ? "auto" : "none",
+            flex:1, border: mode===m.id ? "1.5px solid #534AB7" : "0.5px solid #ddd",
+            borderRadius:12, padding:"12px 10px", cursor:"pointer", textAlign:"center",
+            background: mode===m.id ? "#EEEDFE" : "white", transition:"all .15s"
+          }}>
+            <div style={{ fontSize:22, marginBottom:4 }}>{m.emoji}</div>
+            <div style={{ fontSize:13, fontWeight:600, color: mode===m.id?"#3C3489":"#333" }}>{m.title}</div>
+            <div style={{ fontSize:11, color:"#888", marginTop:3 }}>{m.desc}</div>
+          </div>
+        ))}
+      </div>
+  );
+
+  if (mode === "finaln" && phase === "setup") return (
+    <div>
+      {modePicker}
+      <FinalNuTrainer/>
+    </div>
+  );
+
   if (phase === "prescan" || (phase === "setup" && !articleMap && !needsKey)) return (
     <div style={{ textAlign:"center", padding:"2.5rem 1rem" }}>
       <div style={{ fontSize:28, marginBottom:10 }}>📖</div>
@@ -6531,24 +6864,7 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
         </div>
       )}
       {showKeyModal && <ApiKeyModal onClose={()=>setShowKeyModal(false)} onSaved={()=>{ setShowKeyModal(false); window.location.reload(); }}/>}
-      {/* Mode picker */}
-      <div style={{ display:"flex", gap:10, marginBottom:"1.2rem", opacity: (articleMap || !needsKey) ? 1 : 0.4, pointerEvents: (articleMap || !needsKey) ? "auto" : "none" }}>
-        {[
-          { id:"gender",  emoji:"🏷️", title:"Gender",  desc:"See a noun — pick ο / η / το" },
-          { id:"cases",   emoji:"📐", title:"Cases",   desc:"Fill in the article in a sentence (acc / gen)" },
-          { id:"tenses",  emoji:"⏱️", title:"Verbs",   desc:"Fill in the verb — tense & person" },
-        ].map(m => (
-          <div key={m.id} onClick={()=>setMode(m.id)} style={{
-            flex:1, border: mode===m.id ? "1.5px solid #534AB7" : "0.5px solid #ddd",
-            borderRadius:12, padding:"12px 10px", cursor:"pointer", textAlign:"center",
-            background: mode===m.id ? "#EEEDFE" : "white", transition:"all .15s"
-          }}>
-            <div style={{ fontSize:22, marginBottom:4 }}>{m.emoji}</div>
-            <div style={{ fontSize:13, fontWeight:600, color: mode===m.id?"#3C3489":"#333" }}>{m.title}</div>
-            <div style={{ fontSize:11, color:"#888", marginTop:3 }}>{m.desc}</div>
-          </div>
-        ))}
-      </div>
+      {modePicker}
 
       {/* Noun scan stats — small diagnostic line */}
       {articleMap && (
@@ -10053,7 +10369,7 @@ function App() {
       {/* header */}
       <div style={{ background:"#EEEDFE", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"10px 16px", marginBottom:6, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.90-0115</span></div>
+          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.91-2240</span></div>
           <div style={{ fontSize:15, fontWeight:500, color:"#26215C" }}>A1–B1 · {WORDS.length} words · {TOPICS.length-1} topics</div>
         </div>
         <div style={{ marginLeft:"auto", display:"flex", gap:6, alignItems:"center" }}>
