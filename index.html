@@ -3042,6 +3042,16 @@ WORDS.forEach(w => {
   }
 });
 Object.keys(SUBTOPICS).forEach(k => SUBTOPICS[k] = ["All", ...SUBTOPICS[k]]);
+// Add a user word to WORDS, keeping topic/subtopic lists consistent (sum of subtopics = topic total)
+function registerWord(w) {
+  if (WORDS.find(x => x[0] === w[0])) return;
+  if (SUBTOPICS[w[3]]) {
+    if (!w[4]) w[4] = "Other";
+    if (!SUBTOPICS[w[3]].includes(w[4])) SUBTOPICS[w[3]].push(w[4]);
+  }
+  if (!TOPICS.includes(w[3])) TOPICS.push(w[3]);
+  WORDS.push(w);
+}
 
 function filterWords(words, topic, subtopic) {
   return words.filter(w => {
@@ -3663,7 +3673,7 @@ async function addWordToList(greek, english, tr, topic, onAdded, subtopic) {
   const newWord = subtopic ? [greek, tr, english, topic, subtopic] : [greek, tr, english, topic];
   const updated = [...existing, newWord];
   await saveCustomWords(updated);
-  WORDS.push(newWord);
+  registerWord(newWord);
   if (onAdded) onAdded(newWord);
   return "added";
 }
@@ -3943,7 +3953,7 @@ function DictTab({ mastery, tsel, setTsel }) {
   // Load custom words on mount
   React.useEffect(() => {
     loadCustomWords().then(cw => {
-      cw.forEach(w => { if (!WORDS.find(x=>x[0]===w[0])) WORDS.push(w); });
+      cw.forEach(w => registerWord(w));
       forceUpdate(n=>n+1);
     });
   }, []);
@@ -10961,7 +10971,7 @@ function App() {
       {/* header */}
       <div style={{ background:"#EEEDFE", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"10px 16px", marginBottom:6, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.95-0035</span></div>
+          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v1.96-0025</span></div>
           <div style={{ fontSize:15, fontWeight:500, color:"#26215C" }}>A1–B1 · {WORDS.length} words · {TOPICS.length-1} topics</div>
         </div>
         <div style={{ marginLeft:"auto", display:"flex", gap:6, alignItems:"center" }}>
