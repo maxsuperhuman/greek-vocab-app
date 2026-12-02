@@ -1,4 +1,4 @@
-const CACHE = 'greek-vocab-v39';
+const CACHE = 'greek-vocab-v40';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
