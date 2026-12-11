@@ -3942,6 +3942,7 @@ const TM = [
   <script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js"></script>
   <script type="text/babel" data-presets="react">
 const { useState, useEffect, useMemo, useCallback } = React;
+let __genRun = 0; // v2.03: id of the current background generation run (older runs are ignored)
 
 function shuf(a) { return [...a].sort(() => Math.random() - 0.5); }
 function norm(s) {
@@ -6314,15 +6315,20 @@ Return ONLY a JSON array, one object per task in order:
 }
 
 // Batches of 10, 3 in parallel; failed case × number × gender slots are re-requested with other nouns (2 more rounds)
-async function fetchCaseSentencesPlanned(slots, anchors, nounsByGender) {
+async function fetchCaseSentencesPlanned(slots, anchors, nounsByGender, onChunk) {
   let out = [];
   let pending = slots;
   for (let round = 0; round < 4 && pending.length; round++) {
+    // v2.03: a tiny first batch so the exercise starts fast; the rest streams in via onChunk
     const batches = [];
-    for (let i = 0; i < pending.length; i += 5) batches.push(pending.slice(i, i + 5));
+    let i0 = 0;
+    if (round === 0 && onChunk && pending.length > 1) { batches.push(pending.slice(0, 1)); i0 = 1; }
+    for (let i = i0; i < pending.length; i += 5) batches.push(pending.slice(i, i + 5));
     const got = [];
-    for (let i = 0; i < batches.length; i += 4) {
-      const res = await Promise.all(batches.slice(i, i + 4).map(b => fetchCaseSlotBatch(b, anchors)));
+    let bi = 0;
+    if (i0) { const r = await fetchCaseSlotBatch(batches[0], anchors); if (r) { got.push(...r); onChunk && onChunk(r); } bi = 1; }
+    for (let i = bi; i < batches.length; i += 4) {
+      const res = await Promise.all(batches.slice(i, i + 4).map(b => fetchCaseSlotBatch(b, anchors).then(r => { if (r && r.length && onChunk) onChunk(r); return r; })));
       res.forEach(r => { if (r) got.push(...r); });
       if (!got.length && !out.length && __grammarFetchErr && ["nokey","http"].includes(__grammarFetchErr.kind)) return null;
     }
@@ -6676,15 +6682,20 @@ Return ONLY a JSON array, one object per task in order:
 }
 
 // Batches of 10, 3 in parallel; tense × person slots that fail validation are re-requested (up to 2 more rounds)
-async function fetchVerbSentences(slots, anchors, level) {
+async function fetchVerbSentences(slots, anchors, level, onChunk) {
   let out = [];
   let pending = slots;
   for (let round = 0; round < 4 && pending.length; round++) {
+    // v2.03: a tiny first batch so the exercise starts fast; the rest streams in via onChunk
     const batches = [];
-    for (let i = 0; i < pending.length; i += 5) batches.push(pending.slice(i, i + 5));
+    let i0 = 0;
+    if (round === 0 && onChunk && pending.length > 1) { batches.push(pending.slice(0, 1)); i0 = 1; }
+    for (let i = i0; i < pending.length; i += 5) batches.push(pending.slice(i, i + 5));
     const got = [];
-    for (let i = 0; i < batches.length; i += 4) {
-      const res = await Promise.all(batches.slice(i, i + 4).map(b => fetchVerbBatch(b, anchors, level)));
+    let bi = 0;
+    if (i0) { const r = await fetchVerbBatch(batches[0], anchors, level); if (r) { got.push(...r); onChunk && onChunk(r); } bi = 1; }
+    for (let i = bi; i < batches.length; i += 4) {
+      const res = await Promise.all(batches.slice(i, i + 4).map(b => fetchVerbBatch(b, anchors, level).then(r => { if (r && r.length && onChunk) onChunk(r); return r; })));
       res.forEach(r => { if (r) got.push(...r); });
       if (!got.length && !out.length && __grammarFetchErr && ["nokey","http"].includes(__grammarFetchErr.kind)) return null;
     }
@@ -8081,6 +8092,9 @@ function ArticlesTab({ mastery, rec }) {
   const [verbGroups, setVerbGroups] = useState(["A","B1","B2","AB","G1","G2","IEM","OUM","SP"]); // conjugation types drilled in Verbs
   const [excludedSubs, setExcludedSubs] = useState([]); // ["Food|Drinks", ...] — subtopics switched off inside selected topics // {kind, detail} — why Cases/Tenses generation failed
   const [casesLoading, setCasesLoading] = useState(false);
+  const [genActive, setGenActive] = useState(false);   // v2.03: more sentences still being generated in the background
+  const [genTarget, setGenTarget] = useState(0);
+  const [waitMore, setWaitMore] = useState(false);     // user is ahead of the generator
   const [tensesLoading, setTensesLoading] = useState(false);
   const [blankIdx, setBlankIdx] = useState(0); // which blank within cur sentence
   const [filledBlanks, setFilledBlanks] = useState([]); // answers filled so far in cur sentence
@@ -8232,13 +8246,26 @@ function ArticlesTab({ mastery, rec }) {
     const slots = planCaseSlots(pool, caseTypes, wantCount, articleOf);
     const nounsByGender = { "ο":[], "η":[], "το":[] };
     pool.forEach(w => { const a = articleOf(w); if (nounsByGender[a]) nounsByGender[a].push(w); });
-    const fetched = await fetchCaseSentencesPlanned(slots, anchors, nounsByGender);
-    setCasesLoading(false);
-    if (!fetched || !fetched.length) { setFetchErr(__grammarFetchErr || { kind:"unknown" }); return; }
-    setQs(shuf(fetched)); setQi(0); setScore(0); setLocked(false); setChosen(null);
-    setBlankIdx(0); setFilledBlanks([]); setPendingAdvance(false); setExplanation(null);
-    setCasesStep("article"); setArticleChosen(null); setArticleLocked(false);
-    setPhase("game");
+    const run = ++__genRun; let started = false;
+    setGenTarget(slots.length); setWaitMore(false);
+    const onChunk = chunk => {
+      if (run !== __genRun || !chunk.length) return;
+      const items = shuf(chunk);
+      if (!started) {
+        started = true; setCasesLoading(false); setGenActive(true);
+        setQs(items); setQi(0); setScore(0); setLocked(false); setChosen(null);
+        setBlankIdx(0); setFilledBlanks([]); setPendingAdvance(false); setExplanation(null);
+        setCasesStep("article"); setArticleChosen(null); setArticleLocked(false);
+        setPhase("game");
+      } else setQs(prev => [...prev, ...items]);
+    };
+    const fetched = await fetchCaseSentencesPlanned(slots, anchors, nounsByGender, onChunk);
+    if (run !== __genRun) return;
+    setCasesLoading(false); setGenActive(false);
+    if (!started) {
+      if (!fetched || !fetched.length) { setFetchErr(__grammarFetchErr || { kind:"unknown" }); return; }
+      onChunk(fetched); setGenActive(false);
+    }
   }
 
   async function startTenses() {
@@ -8252,17 +8279,34 @@ function ArticlesTab({ mastery, rec }) {
     const n = parseInt(casesCnt) || 10;
     const slots = planVerbSlots(verbs, verbTenses, n, verbPersons);
     setTensesLoading(true); setNoNouns(false); setFetchErr(null); __grammarFetchErr = null;
-    const fetched = await fetchVerbSentences(slots, anchors, "A2"); // fixed: short everyday A2 sentences
-    setTensesLoading(false);
-    if (!fetched || !fetched.length) { setFetchErr(__grammarFetchErr || { kind:"unknown" }); return; }
-    const shuffled = shuf(fetched).map(q => ({
-      ...q,
-      blanks: (q.blanks || []).map(b => ({ ...b, options: shuf([...(b.options || [])]) }))
-    }));
-    setQs(shuffled); setQi(0); setScore(0); setLocked(false); setChosen(null);
-    setBlankIdx(0); setFilledBlanks([]); setPendingAdvance(false); setExplanation(null);
-    setPhase("game");
+    const prep = arr => shuf(arr).map(q => ({ ...q, blanks: (q.blanks || []).map(b => ({ ...b, options: shuf([...(b.options || [])]) })) }));
+    const run = ++__genRun; let started = false;
+    setGenTarget(slots.length); setWaitMore(false);
+    const onChunk = chunk => {
+      if (run !== __genRun || !chunk.length) return;
+      const items = prep(chunk);
+      if (!started) {
+        started = true; setTensesLoading(false); setGenActive(true);
+        setQs(items); setQi(0); setScore(0); setLocked(false); setChosen(null);
+        setBlankIdx(0); setFilledBlanks([]); setPendingAdvance(false); setExplanation(null);
+        setPhase("game");
+      } else setQs(prev => [...prev, ...items]);
+    };
+    const fetched = await fetchVerbSentences(slots, anchors, "A2", onChunk); // fixed: short everyday A2 sentences
+    if (run !== __genRun) return;
+    setTensesLoading(false); setGenActive(false);
+    if (!started) {
+      if (!fetched || !fetched.length) { setFetchErr(__grammarFetchErr || { kind:"unknown" }); return; }
+      onChunk(fetched); setGenActive(false);
+    }
   }
+
+  // v2.03: user finished all ready sentences while more are generating → continue when the next one arrives
+  useEffect(() => {
+    if (!waitMore) return;
+    if (qs.length > qi + 1) { setWaitMore(false); advanceNext(); }
+    else if (!genActive) { setWaitMore(false); setPhase("result"); }
+  }, [waitMore, qs.length, genActive]);
 
   function pick(answer) {
     if (locked) return;
@@ -8304,7 +8348,7 @@ function ArticlesTab({ mastery, rec }) {
   function advanceNext() {
     const nextQ = qi + 1;
     setExplanation(null);
-    if (nextQ >= qs.length) { setPhase("result"); return; }
+    if (nextQ >= qs.length) { if (genActive) { setWaitMore(true); return; } setPhase("result"); return; }
     setQi(nextQ); setBlankIdx(0); setFilledBlanks([]);
     setLocked(false); setChosen(null); setPendingAdvance(false); setCaseTab(0);
     setCasesStep("article"); setArticleChosen(null); setArticleLocked(false);
@@ -8761,10 +8805,11 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
       <div>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1rem" }}>
           <button onClick={()=>setPhase("setup")} style={{ fontSize:13, color:"#888", background:"none", border:"none", cursor:"pointer", fontFamily:"inherit", padding:0 }}>← Back</button>
-          <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{qs.length}</span>
+          <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{mode!=="gender" && genActive ? Math.max(genTarget, qs.length) : qs.length}{mode!=="gender" && genActive ? " ⏳" : ""}</span>
           <Pill>{score} correct</Pill>
         </div>
-        <Bar pct={Math.round((qi+1)/qs.length*100)} h={4}/>
+        <Bar pct={Math.round((qi+1)/(mode!=="gender" && genActive ? Math.max(genTarget, qs.length) : qs.length)*100)} h={4}/>
+        {mode!=="gender" && waitMore && <div style={{ textAlign:"center", fontSize:13, color:"#7A4F00", background:"#FFF3CD", borderRadius:8, padding:"6px", marginTop:8 }}>⏳ Готовлю следующее предложение…</div>}
         <div style={{ marginBottom:"1.4rem" }}/>
         <div style={{ position:"relative", border:"0.5px solid #e0e0e0", borderRadius:12, padding:"1.6rem 1rem 1.4rem", marginBottom:"1.2rem", background:"white", textAlign:"center" }}>
           <WordStatsBadge mastery={mastery} greekWord={w[0]} compact style={{ position:"absolute", top:10, right:12 }} />
@@ -8845,10 +8890,11 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
       <div>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1rem" }}>
           <button onClick={()=>setPhase("setup")} style={{ fontSize:13, color:"#888", background:"none", border:"none", cursor:"pointer", fontFamily:"inherit", padding:0 }}>← Back</button>
-          <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{qs.length}</span>
+          <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{mode!=="gender" && genActive ? Math.max(genTarget, qs.length) : qs.length}{mode!=="gender" && genActive ? " ⏳" : ""}</span>
           <Pill>{score} correct</Pill>
         </div>
-        <Bar pct={Math.round((qi+1)/qs.length*100)} h={4}/>
+        <Bar pct={Math.round((qi+1)/(mode!=="gender" && genActive ? Math.max(genTarget, qs.length) : qs.length)*100)} h={4}/>
+        {mode!=="gender" && waitMore && <div style={{ textAlign:"center", fontSize:13, color:"#7A4F00", background:"#FFF3CD", borderRadius:8, padding:"6px", marginTop:8 }}>⏳ Готовлю следующее предложение…</div>}
         <div style={{ marginBottom:"1.2rem" }}/>
 
         {/* Sentence card */}
@@ -8941,13 +8987,7 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
             <div style={{ display:"flex", gap:8 }}>
               <button onClick={fetchExplanation} disabled={explanation==="loading"}
                 style={{ padding:"12px 16px", borderRadius:10, border:"0.5px solid #AFA9EC", background:"#EEEDFE", color:"#3C3489", fontSize:16, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>?</button>
-              <button onClick={()=>{
-                const nextQ = qi + 1;
-                setExplanation(null);
-                if (nextQ >= qs.length) { setPhase("result"); return; }
-                setQi(nextQ); setLocked(false); setChosen(null); setPendingAdvance(false);
-                setCasesStep("article"); setArticleChosen(null); setArticleLocked(false);
-              }}
+              <button onClick={advanceNext}
                 style={{ flex:1, padding:"12px 24px", borderRadius:10, border:"none", background:"#534AB7", color:"white", fontSize:15, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
                 Далее →
               </button>
@@ -9059,10 +9099,11 @@ ${q.blanks.map((b,i)=>`**${b.answer}** — [падеж, род, число]: [2-
     <div>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"1rem" }}>
         <button onClick={()=>setPhase("setup")} style={{ fontSize:13, color:"#888", background:"none", border:"none", cursor:"pointer", fontFamily:"inherit", padding:0 }}>← Back</button>
-        <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{qs.length}</span>
+        <span style={{ fontSize:13, color:"#888" }}>{qi+1}/{genActive ? Math.max(genTarget, qs.length) : qs.length}{genActive ? " ⏳" : ""}</span>
         <Pill>{score} correct</Pill>
       </div>
-      <Bar pct={Math.round((qi+1)/qs.length*100)} h={4}/>
+      <Bar pct={Math.round((qi+1)/(genActive ? Math.max(genTarget, qs.length) : qs.length)*100)} h={4}/>
+      {waitMore && <div style={{ textAlign:"center", fontSize:13, color:"#7A4F00", background:"#FFF3CD", borderRadius:8, padding:"6px", marginTop:8 }}>⏳ Готовлю следующее предложение…</div>}
       <div style={{ marginBottom:"1.2rem" }}/>
 
       {/* Sentence with blanks */}
@@ -9512,37 +9553,41 @@ function SentencesTab({ rec }) {
 
   const SENT_CACHE_PREFIX = "sent_v3_";
 
-  async function getSentences(sel, count=12) {
-    const key = selKey(sel);
-    // Check cache first
+  const [genActive, setGenActive] = useState(false); // v2.03: more sentences still generating in the background
+  const [genTarget, setGenTarget] = useState(0);
+  const [waitMore, setWaitMore] = useState(false);
+
+  async function readSentCache(key) {
     try {
       const db = await openDB();
-      const cached = await new Promise(resolve => {
+      return await new Promise(resolve => {
         const tx = db.transaction(DB_STORE, "readonly");
-        const req = tx.objectStore(DB_STORE).get(SENT_CACHE_PREFIX + key + "_" + count);
+        const req = tx.objectStore(DB_STORE).get(key);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => resolve(null);
       });
-      if (cached && cached.length > 0) return cached;
-    } catch(e) {}
+    } catch(e) { return null; }
+  }
+  async function writeSentCache(key, val) {
+    try { const db = await openDB(); db.transaction(DB_STORE, "readwrite").objectStore(DB_STORE).put(val, key); } catch(e) {}
+  }
 
-    // Generate via Claude
+  // one small batch of AI sentences (verified); `avoid` = English sentences already made, to prevent repeats
+  async function genSentBatch(sel, n, avoid) {
     const apiKey = await getApiKey();
     if (!apiKey) return null;
-
-    // words of the selected topics / subtopics (sampled if the selection is large)
     const pool = selWords(sel);
     const topicWords = shuf(pool).slice(0, sel.topics.includes("All") ? 40 : 150).map(w => w[0]).join(", ");
-
-    const res = await claudeFetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true" },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: Math.min(8000, 600 + count * 110),
-        messages: [{ role:"user", content:`Create ${count} short Greek sentences for A2 language learners using words from these topics: ${selLabel(sel)}.
+    try {
+      const res = await claudeFetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true" },
+        body: JSON.stringify({
+          model: AI_MODEL,
+          max_tokens: Math.min(8000, 600 + n * 110),
+          messages: [{ role:"user", content:`Create ${n} short Greek sentence${n>1?"s":""} for A2 language learners using words from these topics: ${selLabel(sel)}.
 Words available: ${topicWords}
-
+${avoid.length ? "Do NOT repeat or closely paraphrase these (already used): " + avoid.slice(-40).join(" | ") + "\n" : ""}
 Rules:
 - Each sentence: 3-6 words
 - Simple present or past tense
@@ -9551,24 +9596,15 @@ Rules:
 
 Return ONLY a JSON array:
 [{"en":"English sentence","gr":["Greek","words","in","order"],"ex":["wrong1","wrong2","wrong3"]}]` }]
-      })
-    });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const match = data.content[0].text.match(/\[[\s\S]*\]/);
-    if (!match) return null;
-    const sentences = await aiVerifySentences(JSON.parse(match[0]));
-    if (!sentences.length) return null;
-
-    // Cache it
-    try {
-      const db = await openDB();
-      const tx = db.transaction(DB_STORE, "readwrite");
-      tx.objectStore(DB_STORE).put(sentences, SENT_CACHE_PREFIX + key + "_" + count);
-    } catch(e) {}
-
-    return sentences;
+        })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const txt = (data.content || []).map(c => c.text || "").join("");
+      const match = txt.match(/\[[\s\S]*\]/);
+      if (!match) return [];
+      return (await aiVerifySentences(JSON.parse(match[0]))) || [];
+    } catch(e) { return []; }
   }
 
   function buildTiles(s) {
@@ -9577,22 +9613,48 @@ Return ONLY a JSON array:
     setTiles(all); setPicked([]); setResult(null);
   }
 
-  async function start() {
-    setGenerating(true); setGenError("");
-    // Use static SENTENCES for "Verbs", generate for others
-    let pool;
-    if (src === "builtin") {
-      pool = shuf(SENTENCES);
-    } else {
-      pool = await getSentences(tsel, parseInt(sentCount) || 12);
-      if (!pool) { setGenError("Could not generate sentences. Check API key and connection."); setGenerating(false); return; }
-      pool = shuf(pool);
-    }
+  function begin(pool) {
     setQs(pool); setQi(0); setScore(0);
     buildTiles(pool[0]);
     setGenerating(false);
     setPhase("game");
   }
+
+  async function start() {
+    setGenerating(true); setGenError(""); setWaitMore(false); setGenActive(false);
+    const run = ++__genRun;
+    if (src === "builtin") { begin(shuf(SENTENCES)); return; }
+    const count = parseInt(sentCount) || 12;
+    const cacheKey = SENT_CACHE_PREFIX + selKey(tsel) + "_" + count;
+    const cached = await readSentCache(cacheKey);
+    if (cached && cached.length) { begin(shuf(cached)); return; }
+    // v2.03: generate progressively — 1 sentence to start, then batches of 5 in the background
+    setGenTarget(count);
+    const all = []; let started = false, fails = 0;
+    while (all.length < count && fails < 4) {
+      const n = !started ? 1 : Math.min(5, count - all.length);
+      const got = await genSentBatch(tsel, n, all.map(x => x.en));
+      if (run !== __genRun) return;            // a new run started — drop this one
+      if (got === null) break;
+      if (!got.length) { fails++; continue; }
+      const fresh = got.filter(x => !all.some(y => y.en === x.en)).slice(0, count - all.length);
+      if (!fresh.length) { fails++; continue; }
+      all.push(...fresh);
+      if (!started) { started = true; setGenActive(true); begin(shuf(fresh)); }
+      else setQs(prev => [...prev, ...shuf(fresh)]);
+    }
+    if (run !== __genRun) return;
+    setGenActive(false); setGenerating(false);
+    if (!started) { setGenError("Could not generate sentences. Check API key and connection."); return; }
+    if (all.length >= count) writeSentCache(cacheKey, all);
+  }
+
+  // user is ahead of the generator → continue as soon as the next sentence arrives
+  useEffect(() => {
+    if (!waitMore) return;
+    if (qs.length > qi + 1) { setWaitMore(false); next(); }
+    else if (!genActive) { setWaitMore(false); setPhase("result"); }
+  }, [waitMore, qs.length, genActive]);
 
   function tapTile(tile) {
     if (result || tile.used) return;
@@ -9617,7 +9679,7 @@ Return ONLY a JSON array:
 
   function next() {
     const nextQi = qi+1;
-    if (nextQi >= qs.length) { setPhase("result"); return; }
+    if (nextQi >= qs.length) { if (genActive) { setWaitMore(true); return; } setPhase("result"); return; }
     setQi(nextQi);
     buildTiles(qs[nextQi]);
   }
@@ -9664,7 +9726,7 @@ Return ONLY a JSON array:
         )}
       </div>
       {src === "ai" && (
-        <div style={{fontSize:11,color:"#bbb",textAlign:"center",marginTop:10}}>Sentences generated by Claude AI · cached after first use</div>
+        <div style={{fontSize:11,color:"#bbb",textAlign:"center",marginTop:10}}>Claude AI · первое предложение сразу, остальные догружаются в фоне · cached after first use</div>
       )}
       {src === "builtin" && (
         <div style={{fontSize:11,color:"#bbb",textAlign:"center",marginTop:10}}>{SENTENCES.length} built-in sentences</div>
@@ -9689,10 +9751,11 @@ Return ONLY a JSON array:
     <div style={{background:bgMain, borderRadius:16, padding:"1.2rem", transition:"background .3s", minHeight:400}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"1rem"}}>
         <button onClick={()=>setPhase("setup")} style={{fontSize:13,color:"#888",background:"none",border:"none",cursor:"pointer",fontFamily:"inherit",padding:0}}>← Back</button>
-        <span style={{fontSize:12,color:"#aaa"}}>{src === "builtin" ? "Built-in" : selLabel(tsel)} · {qi+1}/{qs.length}</span>
+        <span style={{fontSize:12,color:"#aaa"}}>{src === "builtin" ? "Built-in" : selLabel(tsel)} · {qi+1}/{genActive ? Math.max(genTarget, qs.length) : qs.length}{genActive ? " ⏳" : ""}</span>
         <Pill>{score} correct</Pill>
       </div>
-      <Bar pct={Math.round((qi+1)/qs.length*100)} h={4}/>
+      <Bar pct={Math.round((qi+1)/(genActive ? Math.max(genTarget, qs.length) : qs.length)*100)} h={4}/>
+      {waitMore && <div style={{textAlign:"center",fontSize:13,color:"#7A4F00",background:"#FFF3CD",borderRadius:8,padding:"6px",marginTop:8}}>⏳ Готовлю следующее предложение…</div>}
       <div style={{marginBottom:"1.4rem"}}/>
 
       <div style={{textAlign:"center",marginBottom:"1.6rem"}}>
@@ -12598,7 +12661,7 @@ function App() {
       {/* header */}
       <div style={{ background:"#EEEDFE", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"10px 16px", marginBottom:6, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v2.02-2314</span></div>
+          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v2.03-2327</span></div>
           <div style={{ fontSize:15, fontWeight:500, color:"#26215C" }}>{DICT_MODE==="thematic" ? "Тематический словарь" : "A1–B1"} · {WORDS.length} words · {TOPICS.length-1} topics</div>
           <div style={{ display:"flex", gap:4, marginTop:5 }}>
             {[["main","Основной"],["thematic","Тематический (раздатки 11–19)"]].map(([m,l]) => (
