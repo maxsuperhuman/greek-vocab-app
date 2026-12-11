@@ -5809,6 +5809,9 @@ function TypeTab({ mastery, rec, tsel, setTsel }) {
   const w = qs[qi];
   const answer = getAnswer(w);
   const slots = answer.length;
+  // v2.02: group slots by word so the article (ο/η/το…) stands apart from the noun
+  const rawAns = (mode==="gr" ? w[0] : w[1]).trim();
+  const groups = []; { let pos = 0; rawAns.split(/\s+/).forEach(part => { groups.push({ start:pos, len:part.length, isArt: /^(ο|η|το|οι|τα|o|i|to|oi|ta)$/i.test(part) && rawAns.split(/\s+/).length>1 && pos===0 }); pos += part.length; }); }
   const bgMain = res==="ok" ? "#E1F5EE" : res==="bad" ? "#FFF0F0" : "#f7f7ff";
   const accentColor = res==="ok" ? "#1D9E75" : res==="bad" ? "#E24B4A" : "#534AB7";
 
@@ -5836,8 +5839,12 @@ function TypeTab({ mastery, rec, tsel, setTsel }) {
       </div>
 
       {/* answer slots */}
-      <div style={{ display:"flex", flexWrap:"wrap", gap:6, justifyContent:"center", minHeight:52, marginBottom:"1.2rem", padding:"8px 0" }}>
-        {Array.from({length:slots}).map((_,i) => {
+      <div style={{ display:"flex", flexWrap:"wrap", columnGap:22, rowGap:10, justifyContent:"center", minHeight:52, marginBottom:"1.2rem", padding:"8px 0" }}>
+        {groups.map((g,gi) => (
+        <div key={gi} style={{ display:"flex", flexWrap:"wrap", gap:6, justifyContent:"center", padding: g.isArt ? "4px 6px" : 0, borderRadius:10, background: g.isArt ? "rgba(83,74,183,0.08)" : "transparent", position:"relative" }}>
+        {g.isArt && <span style={{ position:"absolute", top:-9, left:6, fontSize:9, color:"#7F77DD", letterSpacing:0.5 }}>article</span>}
+        {Array.from({length:g.len}).map((_,k) => {
+          const i = g.start + k;
           const p = picked[i];
           const isHinted = i < hintCount;
           return (
@@ -5847,13 +5854,15 @@ function TypeTab({ mastery, rec, tsel, setTsel }) {
             </div>
           );
         })}
+        </div>
+        ))}
       </div>
 
       {/* feedback */}
       {res && (
         <div style={{ textAlign:"center", marginBottom:"1rem" }}>
           <div style={{ fontSize:14, fontWeight:500, color:accentColor }}>
-            {res==="ok" ? "✓ Correct!" : `✗ Answer: ${answer}`}
+            {res==="ok" ? "✓ Correct!" : `✗ Answer: ${rawAns}`}
           </div>
         </div>
       )}
@@ -12589,7 +12598,7 @@ function App() {
       {/* header */}
       <div style={{ background:"#EEEDFE", border:"0.5px solid #AFA9EC", borderRadius:12, padding:"10px 16px", marginBottom:6, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v2.01-1112</span></div>
+          <div style={{ fontSize:11, fontWeight:500, color:"#534AB7", textTransform:"uppercase", letterSpacing:".06em" }}>Greek Vocabulary <span style={{fontWeight:400,color:"#9D96D8",letterSpacing:0}}>v2.02-2314</span></div>
           <div style={{ fontSize:15, fontWeight:500, color:"#26215C" }}>{DICT_MODE==="thematic" ? "Тематический словарь" : "A1–B1"} · {WORDS.length} words · {TOPICS.length-1} topics</div>
           <div style={{ display:"flex", gap:4, marginTop:5 }}>
             {[["main","Основной"],["thematic","Тематический (раздатки 11–19)"]].map(([m,l]) => (
